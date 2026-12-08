@@ -1,0 +1,19 @@
+{
+  "providers": {
+    "tokendance": {
+      "baseUrl": "http://host.docker.internal:8787/v1",
+      "api": "openai-completions",
+      "apiKey": "sandbox-dummy-key",
+      "models": [
+        {
+          "id": "deepseek-v4.1-flash",
+          "name": "DeepSeek V4.1 Flash (Sandboxed via Host Proxy)",
+          "reasoning": true,
+          "input": ["text"],
+          "contextWindow": 128000,
+          "maxTokens": 16384
+        }
+      ]
+    }
+  }
+}

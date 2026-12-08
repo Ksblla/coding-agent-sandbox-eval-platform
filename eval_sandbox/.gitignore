@@ -1,0 +1,6 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+# checkpoints/ 保留并纳入版本控制（v1/v2 实测基线原始输出，作为回归证据）
+*.log

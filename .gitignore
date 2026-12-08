@@ -1,0 +1,21 @@
+# ── Upstream dependency checkouts (NOT part of this project; clone separately) ──
+# See README.md "依赖准备" section.
+langfuse/
+langfuse-python/
+
+# ── Secrets / local env ──
+.env
+*.env.local
+
+# ── Python ──
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# ── OS ──
+.DS_Store
+
+# ── Logs ──
+*.log

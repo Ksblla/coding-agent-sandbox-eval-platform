@@ -1,0 +1,19 @@
+{
+  "providers": {
+    "tokendance": {
+      "baseUrl": "https://tokendance.space/gateway/v1",
+      "api": "openai-completions",
+      "apiKey": "$TOKENDANCE_API_KEY",
+      "models": [
+        {
+          "id": "deepseek-v4.1-flash",
+          "name": "DeepSeek V4.1 Flash (Direct)",
+          "reasoning": true,
+          "input": ["text"],
+          "contextWindow": 128000,
+          "maxTokens": 16384
+        }
+      ]
+    }
+  }
+}
