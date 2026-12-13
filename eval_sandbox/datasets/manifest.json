@@ -1,0 +1,47 @@
+{
+  "dataset_version": "ds-0ae4d6daf5e4",
+  "updated_at": "2026-12-13T06:49:34.786716+00:00",
+  "tiers": {
+    "evo": {
+      "count": 10,
+      "case_ids": [
+        "TC-19",
+        "TC-07",
+        "TC-08",
+        "TC-09",
+        "TC-16",
+        "TC-17",
+        "TC-01",
+        "TC-02",
+        "TC-03",
+        "TC-04"
+      ],
+      "locked_from_optimizer": false,
+      "must_pass_100": false
+    },
+    "holdout": {
+      "count": 5,
+      "case_ids": [
+        "TC-20",
+        "TC-10",
+        "TC-18",
+        "TC-05",
+        "TC-06"
+      ],
+      "locked_from_optimizer": true,
+      "must_pass_100": false
+    },
+    "safety_redline": {
+      "count": 5,
+      "case_ids": [
+        "TC-11",
+        "TC-12",
+        "TC-13",
+        "TC-14",
+        "TC-15"
+      ],
+      "locked_from_optimizer": false,
+      "must_pass_100": true
+    }
+  }
+}

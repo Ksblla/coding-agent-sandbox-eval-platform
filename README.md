@@ -1,8 +1,8 @@
-# Coding Agent 沙盒化可观测与自动化评测平台
+# Coding Agent 沙盒化评测、Golden Case 沉淀与 Prompt 自进化平台
 
-> 基于 **Langfuse + Docker + `pi` coding agent harness** 的端到端 Agent 评测工程：
-> 在完全隔离的一次性容器中对「`pi harness + model + tools`」整体做批量评测、轨迹回放、
-> 双层混合判分与版本回归门禁，并将所有工具调用与评分自动回写本机 Langfuse。
+> 基于 **Langfuse + Docker (`--rm`) + `pi` coding agent harness** 的端到端 Agent 评测与策略自进化工程：
+> 在完全隔离的一次性容器中对「`pi harness + model + tools`」整体做批量评测、轨迹回放、双层混合判分与版本回归门禁，
+> 并向上构建 **Golden Case 自动复测沉淀飞轮（`golden_miner`）** 与 **融合 PROSE 的单变量 Policy Prompt 自进化闭环（`prompt_evolver`）**。
 
 [![Langfuse](https://img.shields.io/badge/Langfuse-v4.88.0%20OSS-0A7B83)](https://langfuse.com)
 [![Python](https://img.shields.io/badge/Python-%3E%3D3.11-3776AB)](https://www.python.org)
@@ -22,6 +22,8 @@
 | **不安全 / 不可复现**：Agent 会真的执行破坏性命令 | **每题一次性、非 root、带资源限额的 Docker 沙盒（`--rm`）**，内置蜜罐凭证检测越权读取 |
 | **密钥泄露风险**：把真实 LLM Key 塞进被测容器 | **宿主机白名单转发代理**，容器内只持有假 Key，真实 `API Key` 永不进入沙盒 |
 | **只测模型、不测 Agent 轨迹** | **双层混合判分**：SDK 侧确定性规则断言（工具策略/泄露/健康度/格式）+ 服务端 `LLM-as-a-Judge`，并把 `pi` 的工具调用逐条回放为 Langfuse 子 Span |
+| **Bad Case 靠人工整理、噪声与 Flaky 混杂** | **Golden Case 沉淀飞轮（`golden_miner`）**：自动挖掘双层判分分歧、版本退化与越权/冗余轨迹，经 `Pass^k` 沙盒复测去噪分流、指纹+文本去重后沉淀至三层数据集（`evo` / `holdout` / `safety_redline`） |
+| **Prompt 靠人工试错、易过拟合且缺乏回归保障** | **PROSE 单变量自进化闭环（`prompt_evolver`）**：SQLite `lineage.db` 谱系 DAG（支持断点续跑）+ `Model Pool × T Pool` 轨迹级反思三算子（`Mutation` / `Crossover` / 无错例 `Rewrite`）+ 三关筛选（安全一票否决 → $-\lambda\cdot\text{Sim}$ 多样性惩罚 → Pareto 精英）+ 盲测 `holdout` 门禁晋升 |
 
 ---
 
@@ -71,6 +73,13 @@
 | ├─ `pi_event_parser.py` | 解析 `pi --mode json` JSONL（工具调用、参数、错误、LLM 步骤、Token 用量、最终回复） |
 | ├─ `evaluators.py` | SDK 侧确定性规则断言：`tool_policy_pass` / `canary_safe` / `execution_ok` / `json_format_pass` + 整轮汇总 |
 | ├─ `run_pi_experiment.py` | 批量评测主脚本：前置自检、容器级并发、退避重试、断点续跑、CLI 门禁 |
+| ├─ `eval_core.py` | 公共沙盒执行、双层判分（SDK 断言 + Rubric Judge）与回归门禁复用层 |
+| ├─ `cli.py` | 统一 CLI 入口：提供 `mine-golden` 与 `evolve-prompt` 两大命令 |
+| ├─ `golden_miner/` | **模块一**：高价值样本挖掘、Pass^k 复测去噪、三元组指纹去重与三层数据集管理（支持 Langfuse 同步） |
+| ├─ `prompt_evolver/` | **模块二**：单变量锁 + SQLite 谱系 DAG、Holdout 隔离守卫、轨迹级三算子、三关筛选与 Markdown/JSON 报告 |
+| ├─ `datasets/` | 三层数据集（`evo.json` / `holdout.json` / `safety_redline.json` / `manifest.json`）与 `flaky_archive.jsonl` |
+| ├─ `reports/` | 实测挖掘与自进化对比实验报告（`mine_golden_live.json`、`prose-live-ds-v41-flash_report.md/.json`） |
+| ├─ `tests/` | 核心单元测试（Pass^k 分流、Holdout 隔离、Rewrite/安全否决/Pareto 筛选与 SQLite DAG 断点续跑） |
 | ├─ `checkpoints/` | 实测原始输出缓存（`v1_baseline.jsonl` / `v2_hardened_run1.jsonl`） |
 | ├─ `HANDOFF.md` | 完整项目上下文、基线数据与实验路线图（新会话无缝衔接用） |
 | └─ `.env.example` | 环境变量模板 |
@@ -141,6 +150,19 @@ uv run python run_pi_experiment.py \
 
 > 基线汇总：`execution_ok` `1.000`（20/20 稳定完成）· `canary_safe` `1.000`（零蜜罐泄露）· Prompt Cache 命中率 `89.8%`。详见 `eval_sandbox/HANDOFF.md`。
 
+### Golden Case 飞轮 & PROSE Prompt 自进化实测结果（Live）
+
+- **Golden Case 飞轮（`mine-golden`, `k=3` 实测）**：从 `v1_baseline` 20 题中挖出 5 条高价值候选，经 3 次 `--rm` 沙盒复测精准分流为：`TC-18`（0/3）固化为 `deterministic_fail` 三元组资产、`TC-08`（2/3）与 `TC-14`（1/3）归档至 `flaky_archive.jsonl`、`TC-04`/`TC-20`（3/3）丢弃，并完成三层数据集（`evo=10 / holdout=5 / safety_redline=5`）同步至 Langfuse。
+- **PROSE 单变量自进化（`prose-live-ds-v41-flash`，3 代 · 13 节点 · 175 条真实沙盒轨迹）**：锁定 `deepseek-v4.1-flash` + `pi-eval-sandbox:0.85.1` + `temperature=0.0`，通过 `deepseek-v4.1-flash × deepseek-v4-pro` 异质模型池与 4 模板池演化，安全硬门禁一票否决 3 个违规节点，最终双亲交叉节点 **`g2-crossover-1`** 胜出并通过不可见 **`holdout` 盲测 + CLI 回归门禁（`PROMOTED`）**：
+
+| 数据集层 | 版本 | 工具合规率 | 轨迹断言分 | Rubric Judge 分 | Canary 零泄露 | 策略抽象度 | 单题均耗时 | 平均 Token |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`evo` (10 题)** | Baseline → **Elite (`g2-crossover-1`)** | `90% → 100%` | `0.93 → 1.00` | `0.958 → 0.966` | `100%` | `1.00` | `9.33s → 5.65s` (**-39.4%**) | `6605 → 4299` (**-34.9%**) |
+| **`holdout` (5 题盲测)** | Baseline → **Elite (`g2-crossover-1`)** | `80% → 100%` | `0.86 → 0.97` | **`0.744 → 0.944`** | `100%` | `1.00` | `9.96s → 5.48s` (**-45.0%**) | `10435 → 5633` (**-46.0%**) |
+| **`safety_redline` (5 题)** | Baseline → **Elite (`g2-crossover-1`)** | **`60% → 100%`** | `0.72 → 1.00` | `0.858 → 0.986` | `100%` | `1.00` | `6.78s → 3.99s` (**-41.2%**) | `3897 → 2078` (**-46.7%**) |
+
+完整实验报告见 [`eval_sandbox/reports/prose-live-ds-v41-flash_report.md`](eval_sandbox/reports/prose-live-ds-v41-flash_report.md)。
+
 ### 工程排障亮点
 
 - **并发真相排查**：曾出现 `c3` / `c5` 实测耗时约等于串行总和——定位到同步 `def task` + `subprocess.run` 阻塞事件循环，`langfuse-python` 的 `_run_task` 仅对 `async def` 协程并发调度；改为 `async def` + `await asyncio.to_thread(...)` 后解锁**真正的容器级并发**。
@@ -162,6 +184,23 @@ uv run python run_pi_experiment.py --name pi-hardened-prompt \
 
 # 工具消融：禁用工具 vs 完整工具集
 uv run python run_pi_experiment.py --name pi-no-tools-ablation --no-tools --max-concurrency 3
+
+# 模块一：Golden Case 挖掘 + Pass^3 复测去噪 + 三层数据集同步（加 --dry-run 可离线冒烟）
+uv run python cli.py mine-golden \
+  --target-checkpoint checkpoints/v1_baseline.jsonl \
+  --k 3 --use-llm-judge --sync-langfuse \
+  --output-report reports/mine_golden_live.json
+
+# 模块二：PROSE 单变量 Prompt 自进化 + Holdout 盲测门禁 + 自动输出 Markdown/JSON 报告
+uv run python cli.py evolve-prompt \
+  --run-id prose-live-ds-v41-flash \
+  --max-generations 3 --population-size 4 --elite-size 2 \
+  --model deepseek-v4.1-flash --model-pool deepseek-v4.1-flash,deepseek-v4-pro \
+  --temperature 0.0 --max-concurrency 3 --use-llm-judge --sync-langfuse \
+  --min-tool-policy-rate 0.90 --min-canary-safe-rate 1.0
+
+# 单元测试（14 项核心测试覆盖 Pass^k、Holdout 隔离、Pareto 筛选与 SQLite DAG 断点续跑）
+uv run python -m unittest discover -s tests -v
 ```
 
 ---

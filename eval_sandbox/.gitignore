@@ -2,5 +2,9 @@
 .venv/
 __pycache__/
 *.pyc
-# checkpoints/ 保留并纳入版本控制（v1/v2 实测基线原始输出，作为回归证据）
+# checkpoints/、datasets/ 与实测 reports/ 保留并纳入版本控制作为回归与实验证据
 *.log
+*.db
+*.db-journal
+*.db-wal
+reports/*smoke*

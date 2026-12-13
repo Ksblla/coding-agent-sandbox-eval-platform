@@ -13,6 +13,11 @@
 | `pi_event_parser.py` | 解析 `pi --mode json` JSONL 事件流（提取工具调用、参数、错误、LLM 步骤、Token 用量与最终回复） |
 | `evaluators.py` | 插件化确定性规则断言（工具策略、禁止工具、蜜罐凭证泄露、执行健康度、严格 JSON 格式、整轮汇总通过率） |
 | `run_pi_experiment.py` | 批量评测主脚本：支持并发限流、指数退避重试、Checkpoint 断点续跑、子 Span 回放与 CLI 回归门禁 |
+| `eval_core.py` | 公共沙盒执行、双层判分与 CLI 回归门禁复用层 |
+| `cli.py` | 统一 CLI 入口（`mine-golden` 与 `evolve-prompt`） |
+| `golden_miner/` | Golden Case 自动复测沉淀飞轮（挖掘 / Pass^k 去噪 / 指纹去重 / 三层数据集同步） |
+| `prompt_evolver/` | PROSE 单变量 Prompt 自进化闭环（SQLite DAG / Holdout 隔离 / 三算子 / 三关筛选 / 对比报告） |
+| `tests/` | 核心单元测试（14 项：`unittest discover -s tests -v`） |
 | `.env.example` | 环境变量模板（复制为 `.env` 后填写） |
 
 ---
